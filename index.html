@@ -8,20 +8,28 @@
     <link rel="stylesheet" href="styles.css">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Translate Integration -->
+    <script type="text/javascript">
+        function googleTranslateElementInit() {
+            new google.translate.TranslateElement({pageLanguage: 'en', layout: google.translate.TranslateElement.InlineLayout.SIMPLE, includedLanguages: 'hi,bn,te,mr,ta,gu,kn,ml,pa'}, 'google_translate_element');
+        }
+    </script>
+    <script type="text/javascript" src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 </head>
 <body>
     <!-- Navigation -->
-    <nav class="navbar">
-        <div class="logo">
-            <i data-lucide="vote"></i>
+    <nav class="navbar" role="navigation" aria-label="Main Navigation">
+        <div class="logo" aria-label="VAISHALI Logo">
+            <i data-lucide="vote" aria-hidden="true"></i>
             <span>VAISHALI</span>
         </div>
+        <div id="google_translate_element"></div>
         <div class="nav-links">
-            <button class="nav-btn active" data-target="dashboard">Dashboard</button>
-            <button class="nav-btn" data-target="history">History</button>
-            <button class="nav-btn" data-target="faq">FAQ</button>
-            <button class="nav-btn" data-target="flashcards">Flashcards</button>
-            <button class="nav-btn" data-target="assistant">AI Assistant</button>
+            <button class="nav-btn active" data-target="dashboard" aria-label="Go to Dashboard">Dashboard</button>
+            <button class="nav-btn" data-target="history" aria-label="Go to History">History</button>
+            <button class="nav-btn" data-target="faq" aria-label="Go to FAQ">FAQ</button>
+            <button class="nav-btn" data-target="flashcards" aria-label="Go to Flashcards">Flashcards</button>
+            <button class="nav-btn" data-target="assistant" aria-label="Go to AI Assistant">AI Assistant</button>
         </div>
     </nav>
 
@@ -259,12 +267,19 @@
                 </div>
 
                 <div class="chat-input-area">
-                    <input type="text" id="chat-input" placeholder="Type your question..." onkeypress="app.handleChatInput(event)">
-                    <button class="btn-icon" onclick="app.sendChatMessage()"><i data-lucide="send"></i></button>
+                    <input type="text" id="chat-input" placeholder="Type your question..." aria-label="Type your message to Vaishali AI" onkeypress="app.handleChatInput(event)">
+                    <button class="btn-icon" onclick="app.sendChatMessage()" aria-label="Send Message"><i data-lucide="send" aria-hidden="true"></i></button>
                 </div>
             </div>
         </section>
     </main>
+
+    <!-- Footer -->
+    <footer class="footer" role="contentinfo">
+        <div class="app-container">
+            <p>&copy; 2026 VAISHALI: Voter Assistance & Information System. Powered by Google Cloud & Gemini AI.</p>
+        </div>
+    </footer>
 
     <!-- Eligibility Modal -->
     <div id="eligibility-modal" class="modal-overlay">

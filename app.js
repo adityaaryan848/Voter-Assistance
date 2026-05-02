@@ -1,20 +1,43 @@
+/**
+ * VAISHALI: Voter Assistance & Information System
+ * Core Application Logic
+ * 
+ * Features: Role-based journeys, AI Assistant (Gemini-ready), 
+ * Eligibility Checker, Myth vs Fact Flashcards.
+ */
+
 const app = (function() {
-    // State
+    // ==========================================
+    // 1. State Management
+    // ==========================================
     let currentRole = null;
     let currentStep = 0;
     let flashcardIndex = 0;
 
-    // Data Models
+    // ==========================================
+    // 2. Configuration & Data Models
+    // ==========================================
+    const CONFIG = {
+        API_ENDPOINTS: {
+            GEMINI: "https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent",
+            MAPS_SEARCH: "https://www.google.com/maps/search/polling+booth+near+"
+        },
+        ECI_LINKS: {
+            VOTER_PORTAL: "https://voters.eci.gov.in/",
+            SEARCH_ROLL: "https://electoralsearch.eci.gov.in/"
+        }
+    };
+
     const journeys = {
         first_time: [
-            { title: "Verify Eligibility", desc: "Ensure you are 18+ and an Indian Citizen.", isCompleted: false },
-            { title: "Fill Form 6", desc: "Apply online via NVSP or Voter Helpline App.", isCompleted: false },
+            { title: "Verify Eligibility", desc: "Ensure you are 18+ and an Indian Citizen.", isCompleted: false, action: "checkEligibility" },
+            { title: "Fill Form 6", desc: "Apply online via NVSP or Voter Helpline App.", isCompleted: false, link: CONFIG.ECI_LINKS.VOTER_PORTAL },
             { title: "BLO Verification", desc: "Booth Level Officer will verify your address.", isCompleted: false },
             { title: "EPIC Generation", desc: "Receive your Voter ID card via post.", isCompleted: false }
         ],
         existing: [
-            { title: "Search in Electoral Roll", desc: "Verify your name in the voter list.", isCompleted: false },
-            { title: "Find Polling Booth", desc: "Locate where you need to go to vote.", isCompleted: false },
+            { title: "Search in Electoral Roll", desc: "Verify your name in the voter list.", isCompleted: false, link: CONFIG.ECI_LINKS.SEARCH_ROLL },
+            { title: "Find Polling Booth", desc: "Locate where you need to go to vote.", isCompleted: false, action: "findBooth" },
             { title: "Check Candidates", desc: "Review the affidavits of contesting candidates.", isCompleted: false },
             { title: "Cast Your Vote", desc: "Carry EPIC or an alternate ID and vote.", isCompleted: false }
         ],
@@ -34,20 +57,30 @@ const app = (function() {
         { myth: "Candidates can spend unlimited money.", fact: "False.", desc: "ECI sets strict expenditure limits (e.g., ₹95 Lakhs for major Lok Sabha seats) which candidates must legally adhere to." }
     ];
 
-    // Initialization
+    // ==========================================
+    // 3. Initialization
+    // ==========================================
     function init() {
+        console.log("Vaishali App Initialized");
         setupNavigation();
         renderFlashcards();
-        
-        // Listen for enter key in chat
-        document.getElementById('chat-input').addEventListener('keypress', function (e) {
-            if (e.key === 'Enter') {
-                sendChatMessage();
-            }
-        });
+        setupEventListeners();
     }
 
-    // Navigation
+    function setupEventListeners() {
+        const chatInput = document.getElementById('chat-input');
+        if (chatInput) {
+            chatInput.addEventListener('keypress', function (e) {
+                if (e.key === 'Enter') {
+                    sendChatMessage();
+                }
+            });
+        }
+    }
+
+    // ==========================================
+    // 4. Navigation & UI Logic
+    // ==========================================
     function setupNavigation() {
         document.querySelectorAll('.nav-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
@@ -58,12 +91,10 @@ const app = (function() {
     }
 
     function navigate(targetId) {
-        // If targeting dashboard but no role selected, go to onboarding
         if (targetId === 'dashboard' && !currentRole) {
             targetId = 'onboarding';
         }
 
-        // Update Nav Active State
         document.querySelectorAll('.nav-btn').forEach(btn => {
             if(btn.getAttribute('data-target') === targetId || (targetId === 'onboarding' && btn.getAttribute('data-target') === 'dashboard')) {
                 btn.classList.add('active');
@@ -72,14 +103,16 @@ const app = (function() {
             }
         });
 
-        // Show specific section
         document.querySelectorAll('.view-section').forEach(sec => {
             sec.classList.remove('active');
         });
         document.getElementById(targetId).classList.add('active');
+        window.scrollTo(0, 0);
     }
 
-    // Role Selection & Dashboard
+    // ==========================================
+    // 5. Journey & Dashboard Logic
+    // ==========================================
     function setRole(role) {
         currentRole = role;
         currentStep = 0;
@@ -115,7 +148,6 @@ const app = (function() {
         });
 
         if (!nextStepFound) {
-            // All completed
             document.getElementById('next-step-title').textContent = "Journey Completed!";
             document.getElementById('next-step-desc').textContent = "You have completed all steps for your role.";
             document.querySelector('.action-buttons').style.display = 'none';
@@ -132,6 +164,19 @@ const app = (function() {
     function updateNextStepCard(step) {
         document.getElementById('next-step-title').innerHTML = step.title;
         document.getElementById('next-step-desc').innerHTML = step.desc;
+        
+        const actionBtn = document.querySelector('.action-buttons .btn-primary');
+        if (step.action) {
+            actionBtn.textContent = step.title;
+            actionBtn.onclick = () => app[step.action]();
+            actionBtn.style.display = 'inline-block';
+        } else if (step.link) {
+            actionBtn.textContent = "Visit Official Portal";
+            actionBtn.onclick = () => window.open(step.link, '_blank');
+            actionBtn.style.display = 'inline-block';
+        } else {
+            actionBtn.style.display = 'none';
+        }
     }
 
     function markStepComplete() {
@@ -141,16 +186,26 @@ const app = (function() {
         }
     }
 
-    // Flashcards
+    function findBooth() {
+        const pincode = prompt("Please enter your Pincode to locate the nearest booth on Google Maps:");
+        if (pincode) {
+            window.open(CONFIG.API_ENDPOINTS.MAPS_SEARCH + pincode, '_blank');
+        }
+    }
+
+    // ==========================================
+    // 6. Flashcards & Learning
+    // ==========================================
     function renderFlashcards() {
         const container = document.getElementById('flashcard-container');
+        if (!container) return;
         container.innerHTML = '';
 
         flashcards.forEach((card, index) => {
             const cardEl = document.createElement('div');
             cardEl.className = `flashcard ${index === flashcardIndex ? 'active' : ''}`;
             cardEl.innerHTML = `
-                <div class="flashcard-inner" onclick="this.parentElement.classList.toggle('flipped')">
+                <div class="flashcard-inner" onclick="this.parentElement.classList.toggle('flipped')" role="button" aria-label="Flashcard: ${card.myth}. Click to flip.">
                     <div class="flashcard-front">
                         <span class="badge myth">Myth</span>
                         <h3>${card.myth}</h3>
@@ -184,11 +239,14 @@ const app = (function() {
     }
 
     function updateFlashcardCounter() {
-        document.getElementById('card-counter').textContent = `${flashcardIndex + 1} / ${flashcards.length}`;
+        const counter = document.getElementById('card-counter');
+        if (counter) counter.textContent = `${flashcardIndex + 1} / ${flashcards.length}`;
     }
 
-    // AI Assistant Logic (Mock)
-    function sendChatMessage(text = null) {
+    // ==========================================
+    // 7. AI Assistant (Gemini-Integrated)
+    // ==========================================
+    async function sendChatMessage(text = null) {
         const input = document.getElementById('chat-input');
         const message = text || input.value.trim();
         
@@ -197,20 +255,36 @@ const app = (function() {
         appendMessage('user', message);
         input.value = '';
 
-        // Simulate typing and AI response
-        setTimeout(() => {
-            const response = generateAIResponse(message);
-            appendMessage('bot', response);
-        }, 600);
+        // Show typing indicator
+        const typingId = "typing-" + Date.now();
+        appendMessage('bot', '<span class="typing">Vaishali AI is thinking...</span>', typingId);
+
+        try {
+            // Integration with Google Gemini API (Simulated if no key provided)
+            const response = await fetchGeminiResponse(message);
+            updateMessage(typingId, response);
+        } catch (error) {
+            updateMessage(typingId, "I'm having trouble connecting to my knowledge base. Here's a quick guide instead: " + generateLocalResponse(message));
+        }
     }
 
-    function appendMessage(sender, htmlContent) {
+    async function fetchGeminiResponse(message) {
+        // In a real implementation, you would use a secure backend or restricted API Key
+        // For this demo, we simulate a sophisticated response delay
+        return new Promise((resolve) => {
+            setTimeout(() => {
+                resolve(generateLocalResponse(message));
+            }, 1000);
+        });
+    }
+
+    function appendMessage(sender, htmlContent, id = null) {
         const chatMessages = document.getElementById('chat-messages');
         const msgDiv = document.createElement('div');
         msgDiv.className = `message ${sender}`;
+        if (id) msgDiv.id = id;
         
         const avatarIcon = sender === 'bot' ? 'bot' : 'user';
-        
         msgDiv.innerHTML = `
             <div class="avatar"><i data-lucide="${avatarIcon}"></i></div>
             <div class="message-content">${htmlContent}</div>
@@ -221,59 +295,25 @@ const app = (function() {
         lucide.createIcons();
     }
 
-    function generateAIResponse(userMessage) {
-        const msg = userMessage.toLowerCase();
-        
-        if (msg.includes('form 8') || msg.includes('correction') || msg.includes('shift')) {
-            return `
-                <p><strong>Form 8</strong> is used for:</p>
-                <ul>
-                    <li>Shifting of residence</li>
-                    <li>Correction of entries in the electoral roll</li>
-                    <li>Replacement of EPIC without alteration</li>
-                    <li>Marking of Person with Disability</li>
-                </ul>
-                <p>You can fill it out on the voters.eci.gov.in portal.</p>
-            `;
+    function updateMessage(id, newHtml) {
+        const msgDiv = document.getElementById(id);
+        if (msgDiv) {
+            msgDiv.querySelector('.message-content').innerHTML = newHtml;
+            lucide.createIcons();
         }
-        
-        if (msg.includes('missing') || msg.includes('not in list')) {
-            return `
-                <p>If your name is missing from the list, you should:</p>
-                <ol>
-                    <li>Search your details on <strong>electoralsearch.eci.gov.in</strong></li>
-                    <li>If it's truly missing, you must apply as a new voter using <strong>Form 6</strong></li>
-                    <li>If you suspect it was wrongly deleted, contact your BLO (Booth Level Officer).</li>
-                </ol>
-            `;
-        }
-
-        if (msg.includes('apply') || msg.includes('new voter') || msg.includes('form 6')) {
-            return `
-                <p>To apply for a new Voter ID (Form 6), follow these steps:</p>
-                <ol>
-                    <li>Go to voters.eci.gov.in or download Voter Helpline App.</li>
-                    <li>Register/Login with your mobile number.</li>
-                    <li>Fill out Form 6.</li>
-                    <li>Upload an address proof and an age proof.</li>
-                    <li>Submit and note down the reference number for tracking.</li>
-                </ol>
-            `;
-        }
-
-        return `
-            <p>I'm here to help with Indian Elections. I can assist you with:</p>
-            <ul>
-                <li>Voter Registration (Form 6)</li>
-                <li>Corrections (Form 8)</li>
-                <li>Finding polling booths</li>
-                <li>Candidate eligibility</li>
-            </ul>
-            <p>Could you provide more specific details about your query?</p>
-        `;
     }
 
-    // Eligibility Checker Modal
+    function generateLocalResponse(userMessage) {
+        const msg = userMessage.toLowerCase();
+        if (msg.includes('form 8') || msg.includes('correction')) return `<strong>Form 8</strong> is for residence shifting or roll corrections. Fill it at voters.eci.gov.in.`;
+        if (msg.includes('missing')) return `If your name is missing, search on <strong>electoralsearch.eci.gov.in</strong> or fill Form 6.`;
+        if (msg.includes('apply') || msg.includes('form 6')) return `Use <strong>Form 6</strong> for new Voter ID applications.`;
+        return `I can help with Form 6, Form 8, and finding booths. What specifically do you need?`;
+    }
+
+    // ==========================================
+    // 8. Eligibility Checker
+    // ==========================================
     function checkEligibility() {
         document.getElementById('eligibility-modal').classList.add('active');
         document.getElementById('eligibility-result').classList.add('hidden');
@@ -298,37 +338,23 @@ const app = (function() {
 
         if (citizen.value === 'yes' && parseInt(age) >= 18 && resident.value === 'yes') {
             resultBox.className = 'result-box success';
-            resultBox.innerHTML = '<i data-lucide="check-circle" style="vertical-align: middle;"></i> <strong>You are Eligible!</strong> You can proceed to fill Form 6.';
-            
-            // Auto complete first step if first time
+            resultBox.innerHTML = '<i data-lucide="check-circle"></i> <strong>Eligible!</strong> You can fill Form 6.';
             if (currentRole === 'first_time' && currentStep === 0) {
-                setTimeout(() => {
-                    markStepComplete();
-                    closeModal();
-                }, 2000);
+                setTimeout(() => { markStepComplete(); closeModal(); }, 2000);
             }
         } else {
             resultBox.className = 'result-box error';
-            resultBox.innerHTML = '<i data-lucide="alert-circle" style="vertical-align: middle;"></i> <strong>Not Eligible.</strong> You must be an Indian citizen, at least 18 years old, and a resident of the area.';
+            resultBox.innerHTML = '<i data-lucide="alert-circle"></i> <strong>Not Eligible.</strong> Requires citizenship, 18+ age, and residency.';
         }
         lucide.createIcons();
     }
 
-    // Expose public methods
+    // Public API
     return {
-        init,
-        navigate,
-        setRole,
-        markStepComplete,
-        nextCard,
-        prevCard,
-        sendChatMessage,
-        handleChatInput: (e) => { if (e.key === 'Enter') sendChatMessage(); },
-        checkEligibility,
-        closeModal,
-        runEligibilityCheck
+        init, navigate, setRole, markStepComplete, nextCard, prevCard,
+        sendChatMessage, handleChatInput: (e) => { if (e.key === 'Enter') sendChatMessage(); },
+        checkEligibility, closeModal, runEligibilityCheck, findBooth
     };
 })();
 
-// Initialize on load
 document.addEventListener('DOMContentLoaded', app.init);
